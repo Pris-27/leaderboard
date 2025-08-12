@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Top 10 Sponsors Leaderboard</title>
+    <style>
+        body, div, h2 {
+            font-family: Helvetica, Arial, sans-serif;
+        }
+        .leaderboard {
+            width: 100%;
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 10px;
+            border: 1px solid grey;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+            background-color: #fff;
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            font-size: 30px;
+            padding: 10px;
+            background-color: #ffdb6a;
+            margin-top: 20px;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+        .section-header img {
+            width: 30px;
+            height: 30px;
+            margin-right: 10px;
+        }
+        .section-header.atomic {
+            background-color: #9f0000;
+            color: white;
+        }
+        .section-header.hot {
+            background-color: #f6ad55;
+            color: #9f0000;
+        }
+        .section-header.spicy {
+            background-color: #63b3ed;
+            color: black;
+        }
+        .column-headers, .sponsor-row {
+            display: grid;
+            grid-template-columns: 1fr 100px 100px 100px;
+            padding: 10px;
+            border-bottom: 1px solid #ccc;
+        }
+        .column-headers {
+            font-weight: bold;
+        }
+        .column-headers div, .sponsor-row div {
+            padding-left: 10px;
+            text-align: left;
+        }
+        .vote-count {
+            font-weight: normal;
+        }
+        .tier-rank, .overall-rank {
+            font-weight: bold;
+        }
+        @media (max-width: 768px) {
+            .section-header {
+                font-size: 25px;
+            }
+            .column-headers, .sponsor-row {
+                grid-template-columns: 1fr;
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .column-headers div, .sponsor-row div {
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="leaderboard"></div>
+    <script>
+        console.log('Script is loaded');
+        // This is the correct way to declare your webhook URL as a variable.
+        const leaderboardWebhookUrl = 'https://hook.us1.make.com/vpn1tfavizjhsfd25isfn6ruuf7oqn0b';
+        const leaderboardDiv = document.getElementById('leaderboard');
+        function createRow(sponsorName, voteCount, tierRank, overallRank) {
+            const row = document.createElement('div');
+            row.classList.add('sponsor-row');
+            const nameDiv = document.createElement('div');
+            nameDiv.textContent = sponsorName;
+            row.appendChild(nameDiv);
+            const voteCountDiv = document.createElement('div');
+            voteCountDiv.classList.add('vote-count');
+            voteCountDiv.textContent = voteCount;
+            row.appendChild(voteCountDiv);
+            const tierRankDiv = document.createElement('div');
+            tierRankDiv.classList.add('tier-rank');
+            tierRankDiv.textContent = tierRank;
+            row.appendChild(tierRankDiv);
+            const overallRankDiv = document.createElement('div');
+            overallRankDiv.classList.add('overall-rank');
+            overallRankDiv.textContent = voteCount > 0 ? overallRank : '';
+            row.appendChild(overallRankDiv);
+            return row;
+        }
+        function createSection(title, sponsors, imageUrl) {
+            const section = document.createElement('div');
+            section.classList.add('leaderboard');
+            const header = document.createElement('h2');
+            header.classList.add('section-header', title.toLowerCase().split(' ')[0]);
+            const img = document.createElement('img');
+            img.src = imageUrl;
+            header.appendChild(img);
+            const headerText = document.createElement('div');
+            headerText.textContent = title;
+            header.appendChild(headerText);
+            section.appendChild(header);
+            const columnHeaders = document.createElement('div');
+            columnHeaders.classList.add('column-headers');
+            columnHeaders.innerHTML = `
+                <div>Sponsor</div>
+                <div>Vote Count</div>
+                <div>Tier Rank</div>
+                <div>Overall Rank</div>
+            `;
+            section.appendChild(columnHeaders);
+            let rank = 1;
+            sponsors.forEach(sponsor => {
+                const row = createRow(sponsor.name, sponsor.voteCount, sponsor.voteCount > 0 ? rank++ : '', sponsor.overallRank);
+                section.appendChild(row);
+            });
+            return section;
+        }
+        fetch(leaderboardWebhookUrl)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Leaderboard data received from webhook:', data);
+                const atomicSponsors = [];
+                const hotSponsors = [];
+                const spicySponsors = [];
+                const allSponsors = [];
+                if (!Array.isArray(data)) {
+                    console.error('Expected an array of sponsors, but received:', data);
+                    leaderboardDiv.innerHTML = '<p style="text-align: center; color: red;">Error: Invalid data format from server.</p>';
+                    return;
+                }
+                data.forEach(sponsorItem => {
+                    const sponsorName = sponsorItem.companyName || sponsorItem.name || 'Unknown Sponsor';
+                    const voteCount = parseInt(sponsorItem.voteCount) || 0;
+                    const tierValue = sponsorItem.tier || '';
+                    const sponsor = {
+                        name: sponsorName,
+                        voteCount: voteCount,
+                        overallRank: 0
+                    };
+                    allSponsors.push(sponsor);
+                    switch (tierValue) {
+                        case 'Atomic':
+                            atomicSponsors.push(sponsor);
+                            break;
+                        case 'Hot':
+                            hotSponsors.push(sponsor);
+                            break;
+                        case 'Spicy':
+                            spicySponsors.push(sponsor);
+                            break;
+                    }
+                });
+                allSponsors.sort((a, b) => b.voteCount - a.voteCount);
+                let overallRank = 1;
+                allSponsors.forEach(sponsor => {
+                    if (sponsor.voteCount > 0) {
+                        sponsor.overallRank = overallRank++;
+                    }
+                });
+                atomicSponsors.sort((a, b) => b.voteCount - a.voteCount);
+                hotSponsors.sort((a, b) => b.voteCount - a.voteCount);
+                spicySponsors.sort((a, b) => b.voteCount - a.voteCount);
+                if (atomicSponsors.length > 0) {
+                    const atomicSection = createSection('ATOMIC SPONSORS', atomicSponsors, 'https://storage.googleapis.com/msgsndr/JJ2e76E2c6KkZ0l9Ue72/media/64e6d555cee95e6b78a1d5ee.png');
+                    leaderboardDiv.appendChild(atomicSection);
+                }
+                if (hotSponsors.length > 0) {
+                    const hotSection = createSection('HOT SPONSORS', hotSponsors, 'https://storage.googleapis.com/msgsndr/JJ2e76E2c6KkZ0l9Ue72/media/64e6d555cee95e6b78a1d5ee.png');
+                    leaderboardDiv.appendChild(hotSection);
+                }
+                if (spicySponsors.length > 0) {
+                    const spicySection = createSection('SPICY SPONSORS', spicySponsors, 'https://storage.googleapis.com/msgsndr/JJ2e76E2c6KkZ0l9Ue72/media/64e6d555cee95e6b78a1d5ee.png');
+                    leaderboardDiv.appendChild(spicySection);
+                }
+                if (allSponsors.length === 0) {
+                    leaderboardDiv.innerHTML = '<p style="text-align: center;">No sponsors found to display on the leaderboard.</p>';
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching data for leaderboard:', error);
+                leaderboardDiv.innerHTML = '<p style="text-align: center; color: red;">Failed to load leaderboard. Please try again later.</p>';
+            });
+    </script>
+</body>
+</html>
